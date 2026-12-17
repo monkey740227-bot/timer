@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>電視計時器</title>
+<meta name="claude:search" content="A full-screen timer made for a TV or projector, with a countdown mode and a count-up stopwatch mode. Huge digits on a dark screen, presets, an editable title, a progress bar, a flashing alarm with beeps when time is up and overtime counting. Works with a mouse, keyboard or TV remote arrow keys.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#081a22;--ink:#eef4f1;--mut:#8aa3ad;--line:#1d3742;--acc:#2ec4b6;--warn:#ffb703;--end:#ff3b3b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;transition:background .3s}
+button,input{font:inherit;color:inherit}
+button{min-height:48px;padding:0 18px;border-radius:12px;border:2px solid var(--line);background:#0f2a35;cursor:pointer;font-weight:700;font-size:18px}
+button:hover{background:#163a48}
+button:focus-visible,input:focus-visible{outline:4px solid var(--warn);outline-offset:3px}
+button.on{background:var(--acc);border-color:var(--acc);color:#04181f}
+body.idle{cursor:none}body.idle .ui{opacity:0;pointer-events:none}
+.ui{transition:opacity .4s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 24px}
+.seg{display:flex;gap:6px;background:#0c222c;padding:5px;border-radius:14px}
+.seg button{border:0;background:none}.seg button.on{background:var(--acc)}
+#title{flex:1 1 280px;max-width:720px;background:none;border:0;border-bottom:2px dashed var(--line);text-align:center;font-size:clamp(22px,3.4vw,44px);font-weight:700;padding:4px 8px}
+#title::placeholder{color:#4d6873}
+.tools{display:flex;gap:8px}
+</style>
+<header class="ui">
+  <div class="seg" role="group" aria-label="模式">
+    <button id="mDown" class="on">倒數計時</button>
+    <button id="mUp">正數計時</button>
+  </div>
+  <input id="title" placeholder="點這裡輸入標題（例：下課休息）" maxlength="40" aria-label="標題">
+  <div class="tools"><button id="fs" title="全螢幕 (F)">⛶ 全螢幕</button></div>
+</header>
+
+<style>
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vh;padding:0 2vw}
+#tShow{font-size:clamp(20px,4.2vw,64px);font-weight:700;color:var(--mut);min-height:1.3em;text-align:center}
+body.idle #tShow{color:var(--ink)}
+#clock{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-variant-numeric:tabular-nums;line-height:.9;letter-spacing:.01em;font-size:min(30vw,52vh);white-space:nowrap}
+#clock.long{font-size:min(21vw,46vh)}
+#clock.warn{color:var(--warn)}#clock.crit{color:var(--end)}
+#state{font-size:clamp(18px,2.6vw,40px);font-weight:700;min-height:1.4em;color:var(--mut)}
+body.done{animation:flash 1s steps(2) infinite}
+body.done #clock,body.done #state{color:#fff}
+@keyframes flash{0%{background:var(--end)}50%{background:#5a0b0b}}
+#bar{position:fixed;left:0;bottom:0;height:10px;width:100%;background:#0c222c}
+#fill{height:100%;width:100%;background:var(--acc);transition:width .2s linear}
+body.up #bar{display:none}
+#fill.warn{background:var(--warn)}#fill.crit{background:var(--end)}
+</style>
+<main>
+  <div id="tShow"></div>
+  <div id="clock" aria-live="off">05:00</div>
+  <div id="state"></div>
+</main>
+
+<style>
+footer{padding:12px 24px 28px;display:grid;gap:12px;justify-items:center}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+#go{min-width:200px;min-height:64px;font-size:26px;background:var(--acc);border-color:var(--acc);color:#04181f}
+#go.pause{background:var(--warn);border-color:var(--warn)}
+.set input{width:84px;height:52px;text-align:center;font-size:26px;font-family:"Barlow Condensed",sans-serif;font-weight:600;background:#0c222c;border:2px solid var(--line);border-radius:12px}
+.set label{display:flex;align-items:center;gap:6px;color:var(--mut)}
+.hint{font-size:14px;color:#5f7b86;text-align:center}
+body.running .set,body.up .set{display:none}
+</style>
+<footer class="ui">
+  <div class="row set" id="presets"></div>
+  <div class="row set">
+    <button data-add="-60">−1 分</button>
+    <button data-add="-10">−10 秒</button>
+    <label>時<input id="ih" type="number" min="0" max="23" inputmode="numeric"></label>
+    <label>分<input id="im" type="number" min="0" max="59" inputmode="numeric"></label>
+    <label>秒<input id="is" type="number" min="0" max="59" inputmode="numeric"></label>
+    <button data-add="10">+10 秒</button>
+    <button data-add="60">+1 分</button>
+  </div>
+  <div class="row">
+    <button id="go">▶ 開始</button>
+    <button id="reset">↺ 重設</button>
+    <button id="snd" class="on" title="時間到響鈴">🔔 鈴聲開</button>
+  </div>
+  <div class="hint">遙控器／鍵盤：OK 或空白鍵＝開始/暫停　▲▼＝加減 1 分　◀▶＝移動選項　R＝重設　F＝全螢幕　M＝切換模式　執行中 3 秒不動會自動隱藏按鈕</div>
+</footer>
+<div id="bar"><div id="fill"></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id), B=document.body;
+const S={mode:'down',dur:300000,title:'',sound:true};
+try{Object.assign(S,JSON.parse(localStorage.getItem('tvtimer')||'{}'))}catch(e){}
+let running=false,startAt=0,acc=0,done=false,ac=null,lastBeep=0,wake=null,idleT=0;
+
+const save=()=>{try{localStorage.setItem('tvtimer',JSON.stringify(S))}catch(e){}};
+const now=()=>performance.now();
+const elapsed=()=>acc+(running?now()-startAt:0);
+const pad=n=>String(n).padStart(2,'0');
+function fmt(ms,up){
+  const t=up?Math.floor(ms/1000):Math.ceil(ms/1000);
+  const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;
+  return h?`${h}:${pad(m)}:${pad(s)}`:`${pad(m)}:${pad(s)}`;
+}
+
+const presets=[1,3,5,10,15,20,30,45,60];
+$('presets').innerHTML=presets.map(m=>`<button data-p="${m}">${m} 分</button>`).join('');
+
+function syncInputs(){const t=Math.round(S.dur/1000);$('ih').value=Math.floor(t/3600);$('im').value=Math.floor(t%3600/60);$('is').value=t%60;}
+function setDur(ms){S.dur=Math.max(1000,Math.min(ms,86399000));acc=0;done=false;B.classList.remove('done');syncInputs();save();draw();}
+
+function draw(){
+  const e=elapsed(),c=$('clock'),f=$('fill');let txt,cls='',pct=0,st='';
+  if(S.mode==='down'){
+    const r=S.dur-e;
+    if(r<=0){
+      if(!done){done=true;B.classList.add('done');showUI();}
+      txt='+'+fmt(-r,true);st='時間到！（按 OK 或空白鍵重設）';pct=0;cls='crit';
+      if(S.sound&&running&&now()-lastBeep>2000){lastBeep=now();beep();}
+    }else{
+      txt=fmt(r,false);pct=r/S.dur*100;
+      cls=r<=10000?'crit':r<=60000?'warn':'';
+      st=running?'':(e>0?'已暫停':'');
+    }
+    c.classList.toggle('long',S.dur>=3600000||txt.length>6);
+  }else{
+    txt=fmt(e,true);pct=100;st=running?'':(e>0?'已暫停':'');
+    c.classList.toggle('long',e>=3600000);
+  }
+  c.textContent=txt;c.className=c.className.replace(/\b(warn|crit)\b/g,'').trim()+(cls?' '+cls:'');
+  f.style.width=pct+'%';f.className=cls;
+  $('state').textContent=st;
+  $('tShow').textContent=S.title;
+  const g=$('go');g.textContent=running?'❚❚ 暫停':(e>0&&!done?'▶ 繼續':'▶ 開始');g.classList.toggle('pause',running);
+  B.classList.toggle('running',running);B.classList.toggle('up',S.mode==='up');
+  $('mDown').classList.toggle('on',S.mode==='down');$('mUp').classList.toggle('on',S.mode==='up');
+  $('snd').classList.toggle('on',S.sound);$('snd').textContent=S.sound?'🔔 鈴聲開':'🔕 鈴聲關';
+  document.title=(running?txt+' · ':'')+'電視計時器';
+}
+
+function beep(){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    [0,.35,.7].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=880;
+      g.gain.setValueAtTime(.0001,ac.currentTime+d);g.gain.exponentialRampToValueAtTime(.4,ac.currentTime+d+.02);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d+.25);
+      o.connect(g).connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.3);});
+  }catch(e){}
+}
+async function lock(on){try{if(on&&navigator.wakeLock&&!wake)wake=await navigator.wakeLock.request('screen');if(!on&&wake){await wake.release();wake=null;}}catch(e){}}
+
+function start(){if(running)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();}catch(e){}
+  if(done)reset();running=true;startAt=now();lock(true);poke();draw();}
+function pause(){if(!running)return;acc=elapsed();running=false;lock(false);showUI();draw();}
+function toggle(){
+  if(done){reset();return;}
+  running?pause():start();
+}
+function reset(){running=false;acc=0;done=false;B.classList.remove('done');lock(false);showUI();draw();}
+function setMode(m){if(S.mode===m)return;S.mode=m;save();reset();}
+
+function showUI(){B.classList.remove('idle');clearTimeout(idleT);}
+function poke(){showUI();if(running&&!B.classList.contains('done'))idleT=setTimeout(()=>{if(running&&document.activeElement!==$('title'))B.classList.add('idle')},3000);}
+
+$('go').onclick=toggle;$('reset').onclick=reset;
+$('mDown').onclick=()=>setMode('down');$('mUp').onclick=()=>setMode('up');
+$('snd').onclick=()=>{S.sound=!S.sound;save();draw();};
+$('presets').onclick=e=>{const p=e.target.dataset.p;if(p){reset();setDur(p*60000);}};
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{reset();setDur(S.dur+ +b.dataset.add*1000);});
+['ih','im','is'].forEach(id=>$(id).addEventListener('change',()=>{const h=+$('ih').value||0,m=+$('im').value||0,s=+$('is').value||0;reset();setDur(((h*60+m)*60+s)*1000);}));
+$('title').value=S.title;$('title').addEventListener('input',e=>{S.title=e.target.value;save();draw();});
+$('title').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur();e.stopPropagation();});
+
+function fs(){try{document.fullscreenElement?document.exitFullscreen():(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen).call(document.documentElement);}catch(e){}}
+$('fs').onclick=fs;
+
+addEventListener('mousemove',poke);addEventListener('pointerdown',poke);
+addEventListener('keydown',e=>{
+  const wasIdle=B.classList.contains('idle');poke();
+  if(e.target.tagName==='INPUT')return;
+  if(done&&running&&!['Enter',' '].includes(e.key)){acc=elapsed();running=false;lock(false);draw();e.preventDefault();return;}
+  const k=e.key,foc=document.activeElement&&document.activeElement.tagName==='BUTTON';
+  if(k===' '||k==='MediaPlayPause'||(k==='Enter'&&(!foc||wasIdle))){e.preventDefault();toggle();return;}
+  if(k==='ArrowUp'||k==='ArrowDown'){if(S.mode==='down'&&!running){e.preventDefault();setDur(S.dur+(k==='ArrowUp'?60000:-60000));}return;}
+  if(k==='ArrowLeft'||k==='ArrowRight'){e.preventDefault();
+    const list=[...document.querySelectorAll('header button,footer button')].filter(b=>b.offsetParent);
+    let i=list.indexOf(document.activeElement);i=i<0?list.indexOf($('go')):i+(k==='ArrowRight'?1:-1);
+    list[(i+list.length)%list.length].focus();return;}
+  const l=k.toLowerCase();
+  if(l==='r')reset();else if(l==='f')fs();else if(l==='m')setMode(S.mode==='down'?'up':'down');
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running)lock(true);});
+
+syncInputs();draw();
+setInterval(()=>{if(running)draw();},100);
+}
+</script>
+</body>
+</html>
