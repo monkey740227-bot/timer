@@ -11,7 +11,8 @@
 :root{color-scheme:dark;--bg:#081a22;--ink:#eef4f1;--mut:#8aa3ad;--line:#1d3742;--acc:#2ec4b6;--warn:#ffb703;--end:#ff3b3b}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;transition:background .3s}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow:hidden;transition:background .3s}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform:translate(-50%,-50%) scale(var(--k,1));display:flex;flex-direction:column}
 button,input{font:inherit;color:inherit}
 button{min-height:48px;padding:0 18px;border-radius:12px;border:2px solid var(--line);background:#0f2a35;cursor:pointer;font-weight:700;font-size:18px}
 button:hover{background:#163a48}
@@ -23,12 +24,13 @@ body.idle{cursor:none}body.idle .ui{opacity:0;pointer-events:none}
 </style>
 </head>
 <body>
+<div id="stage">
 
 <style>
 header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 24px}
 .seg{display:flex;gap:6px;background:#0c222c;padding:5px;border-radius:14px}
 .seg button{border:0;background:none}.seg button.on{background:var(--acc)}
-#title{flex:1 1 280px;max-width:720px;background:none;border:0;border-bottom:2px dashed var(--line);text-align:center;font-size:clamp(22px,3.4vw,44px);font-weight:700;padding:4px 8px}
+#title{flex:1 1 280px;max-width:900px;background:none;border:0;border-bottom:2px dashed var(--line);text-align:center;font-size:44px;font-weight:700;padding:4px 8px}
 #title::placeholder{color:#4d6873}
 .tools{display:flex;gap:8px}
 </style>
@@ -43,17 +45,17 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 
 <style>
 main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vh;padding:0 2vw}
-#tShow{font-size:clamp(20px,4.2vw,64px);font-weight:700;color:var(--mut);min-height:1.3em;text-align:center}
+#tShow{font-size:64px;font-weight:700;color:var(--mut);min-height:1.3em;text-align:center}
 body.idle #tShow{color:var(--ink)}
-#clock{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-variant-numeric:tabular-nums;line-height:.9;letter-spacing:.01em;font-size:min(30vw,40vh);white-space:nowrap}
-#clock.long{font-size:min(21vw,36vh)}
-body.idle #clock{font-size:min(30vw,62vh)}body.idle #clock.long{font-size:min(21vw,56vh)}
+#clock{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-variant-numeric:tabular-nums;line-height:.9;letter-spacing:.01em;font-size:500px;white-space:nowrap}
+#clock.long{font-size:390px}
+body.idle #clock{font-size:640px}body.idle #clock.long{font-size:500px}
 #clock.warn{color:var(--warn)}#clock.crit{color:var(--end)}
-#state{font-size:clamp(18px,2.6vw,40px);font-weight:700;min-height:1.4em;color:var(--mut)}
+#state{font-size:40px;font-weight:700;min-height:1.4em;color:var(--mut)}
 body.done{animation:flash 1s steps(2) infinite}
 body.done #clock,body.done #state{color:#fff}
 @keyframes flash{0%{background:var(--end)}50%{background:#5a0b0b}}
-#bar{position:fixed;left:0;bottom:0;height:10px;width:100%;background:#0c222c}
+#bar{position:absolute;left:0;bottom:0;height:10px;width:100%;background:#0c222c}
 #fill{height:100%;width:100%;background:var(--acc);transition:width .2s linear}
 body.up #bar{display:none}
 #fill.warn{background:var(--warn)}#fill.crit{background:var(--end)}
@@ -73,7 +75,6 @@ footer{padding:12px 24px 28px;display:grid;gap:12px;justify-items:center}
 .set label{display:flex;align-items:center;gap:6px;color:var(--mut)}
 .hint{font-size:14px;color:#5f7b86;text-align:center}
 body.running .set,body.up .set{display:none}
-@media (max-height:760px){header{padding:8px 16px}button{min-height:40px;font-size:16px;padding:0 12px}#go{min-height:48px;font-size:20px;min-width:150px}.set input{height:42px;width:64px;font-size:22px}footer{padding:6px 16px 16px;gap:8px}.row{gap:6px}.hint{display:none}#tShow{font-size:clamp(18px,3.4vw,40px)}#state{font-size:clamp(16px,2.2vw,30px)}}
 </style>
 <footer class="ui">
   <div class="row set" id="presets"></div>
@@ -94,6 +95,7 @@ body.running .set,body.up .set{display:none}
   <div class="hint">遙控器／鍵盤：OK 或空白鍵＝開始/暫停　▲▼＝加減 1 分　◀▶＝移動選項　R＝重設　F＝全螢幕　M＝切換模式　執行中 3 秒不動會自動隱藏按鈕</div>
 </footer>
 <div id="bar"><div id="fill"></div></div>
+</div>
 
 <script>
 {
@@ -199,6 +201,8 @@ addEventListener('keydown',e=>{
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running)lock(true);});
 
+const fit=()=>document.documentElement.style.setProperty('--k',Math.min(innerWidth/1920,innerHeight/1080));
+addEventListener('resize',fit);fit();
 syncInputs();draw();
 setInterval(()=>{if(running)draw();},100);
 }
